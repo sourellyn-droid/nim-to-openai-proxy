@@ -738,7 +738,16 @@ app.post('/v1/chat/completions', async (req, res) => {
     }
   } catch (error) {
     console.error('[PROXY] Fatal error:', error.message);
-    console.error('[PROXY] NIM response:', error.response?.data);
+let upstreamBody = error.response?.data;
+if (upstreamBody && typeof upstreamBody.on === 'function') {
+  upstreamBody = await new Promise(resolve => {
+    let text = '';
+    upstreamBody.on('data', c => (text += c));
+    upstreamBody.on('end', () => resolve(text));
+    upstreamBody.on('error', () => resolve('(could not read body)'));
+  });
+}
+console.error('[PROXY] NIM response:', upstreamBody);
 
     if (!res.headersSent) {
       // Express only sets Content-Type if unset; force JSON in case the
